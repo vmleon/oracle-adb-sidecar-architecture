@@ -1,0 +1,18 @@
+databaseChangeLog:
+  # The ADB heterogeneous gateway maps PostgreSQL TEXT to Oracle LONG, and a
+  # LONG cannot appear in a filter, a function, a join result or JSON output
+  # once the V_BNK_* views stop being fully remote statements. VARCHAR(n)
+  # arrives as VARCHAR2(n), which Select AI can use freely.
+  - changeSet:
+      id: postgres-004-policies-description-varchar
+      author: aidatagateway
+      changes:
+        - sql:
+            sql: ALTER TABLE policies ALTER COLUMN description TYPE VARCHAR(1000)
+
+  - changeSet:
+      id: postgres-004-rules-description-varchar
+      author: aidatagateway
+      changes:
+        - sql:
+            sql: ALTER TABLE rules ALTER COLUMN description TYPE VARCHAR(1000)

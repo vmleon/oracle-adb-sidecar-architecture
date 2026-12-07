@@ -189,6 +189,13 @@ transaction block` (ORA-28500 on the Oracle side). Interactive SQLcl
   JDBC connections (e.g. Spring Boot pool) fail every time. Qualifying
   with `"public"."policies"` points the probe at the real location and
   eliminates the poisoned-transaction path.
+- **Declare long text as `varchar(n)`, not `text`.** The gateway maps
+  PostgreSQL `text` to Oracle `LONG`, and a `LONG` cannot be filtered,
+  passed to a function, joined through or rendered as JSON once the query
+  runs on the ADB side (`ORA-00997`, `ORA-00932`). `varchar(1000)` arrives as
+  `VARCHAR2(1000)`. The `description` columns of `policies` and `rules` are
+  declared that way in
+  [`004-description-varchar.yaml`](../database/liquibase/postgres/004-description-varchar.yaml).
 - **Query is the first-class operation.** DML works for simple single-row
   inserts/updates. **DDL through the link is not supported.** There is no
   two-phase commit across the gateway, so don't mix Oracle writes with PG
@@ -364,6 +371,11 @@ why a raw IP would be rejected.
   Round-trips are clean. Columns/fields wider than the gateway's text cap
   get truncated.
 - No `DBMS_HS_PASSTHROUGH` on the Oracle-managed gateway. Use regular SQL.
+- Every view over a link ends in `WHERE ROWNUM >= 1`. A query whose tables all
+  sit behind one link is otherwise shipped to that site whole, and Select AI
+  cannot execute such a "fully remote statement" (`ORA-16950`). Why and what
+  else was tried:
+  [`known-limitation-pg-link-gateway.md`](./known-limitation-pg-link-gateway.md).
 - ADB egress IPs are not fixed. Don't pin remote firewalls to a single IP.
 - Verify what sub-keys a given `db_type` accepts before guessing:
   `SELECT * FROM HETEROGENEOUS_CONNECTIVITY_INFO WHERE DATABASE_TYPE='mongodb';`

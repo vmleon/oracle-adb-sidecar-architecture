@@ -8,3 +8,6 @@ databaseChangeLog:
   - include:
       file: 003-compliance-rich.yaml
       relativeToChangelogFile: true
+  - include:
+      file: 004-description-varchar.yaml
+      relativeToChangelogFile: true

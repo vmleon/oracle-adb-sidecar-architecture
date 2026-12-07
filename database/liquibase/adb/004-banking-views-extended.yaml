@@ -1,8 +1,18 @@
 databaseChangeLog:
+  # Every V_BNK_* view ends in WHERE ROWNUM >= 1. The predicate is always
+  # true, but it stops the optimizer merging the view, so a query over these
+  # views is never shipped whole to the remote site as a "fully remote
+  # statement". Select AI cannot run such a statement: every SQL tool call
+  # fails with ORA-16950 and the agent loops until "Maximum total iterations
+  # reached". The PostgreSQL gateway also rejects UPPER() and subqueries in
+  # joins it is handed whole (ORA-02070). With the predicate each remote table
+  # is fetched on its own and joined and filtered locally. See
+  # docs/known-limitation-pg-link-gateway.md.
   # ----- Oracle Free side (ORAFREE_LINK exists from 002-db-links.yaml) -----
   - changeSet:
       id: adb-004-view-bnk-customers
       author: aidatagateway
+      runOnChange: true
       changes:
         - sql:
             endDelimiter: "/"
@@ -10,7 +20,7 @@ databaseChangeLog:
             sql: |
               CREATE OR REPLACE VIEW V_BNK_CUSTOMERS AS
               SELECT id, name, email, country_code, kyc_status, risk_tier, joined_at
-              FROM customers@ORAFREE_LINK
+              FROM customers@ORAFREE_LINK WHERE ROWNUM >= 1
               /
       rollback:
         - sql: { sql: DROP VIEW V_BNK_CUSTOMERS }
@@ -18,6 +28,7 @@ databaseChangeLog:
   - changeSet:
       id: adb-004-view-bnk-branches
       author: aidatagateway
+      runOnChange: true
       changes:
         - sql:
             endDelimiter: "/"
@@ -25,7 +36,7 @@ databaseChangeLog:
             sql: |
               CREATE OR REPLACE VIEW V_BNK_BRANCHES AS
               SELECT id, branch_code, city, country_code, manager_name
-              FROM branches@ORAFREE_LINK
+              FROM branches@ORAFREE_LINK WHERE ROWNUM >= 1
               /
       rollback:
         - sql: { sql: DROP VIEW V_BNK_BRANCHES }
@@ -33,6 +44,7 @@ databaseChangeLog:
   - changeSet:
       id: adb-004-view-bnk-accounts
       author: aidatagateway
+      runOnChange: true
       changes:
         - sql:
             endDelimiter: "/"
@@ -40,7 +52,7 @@ databaseChangeLog:
             sql: |
               CREATE OR REPLACE VIEW V_BNK_ACCOUNTS AS
               SELECT id, customer_id, branch_id, account_type, currency, balance, opened_at, status, customer_name
-              FROM accounts@ORAFREE_LINK
+              FROM accounts@ORAFREE_LINK WHERE ROWNUM >= 1
               /
       rollback:
         - sql: { sql: DROP VIEW V_BNK_ACCOUNTS }
@@ -48,6 +60,7 @@ databaseChangeLog:
   - changeSet:
       id: adb-004-view-bnk-transactions
       author: aidatagateway
+      runOnChange: true
       changes:
         - sql:
             endDelimiter: "/"
@@ -56,7 +69,7 @@ databaseChangeLog:
               CREATE OR REPLACE VIEW V_BNK_TRANSACTIONS AS
               SELECT id, account_id, txn_type, currency, amount, channel, merchant, merchant_country,
                      counterparty_account, status, occurred_at, tx_date
-              FROM transactions@ORAFREE_LINK
+              FROM transactions@ORAFREE_LINK WHERE ROWNUM >= 1
               /
       rollback:
         - sql: { sql: DROP VIEW V_BNK_TRANSACTIONS }
@@ -65,6 +78,7 @@ databaseChangeLog:
   - changeSet:
       id: adb-004-view-bnk-policies
       author: aidatagateway
+      runOnChange: true
       changes:
         - sql:
             endDelimiter: "/"
@@ -73,7 +87,7 @@ databaseChangeLog:
               CREATE OR REPLACE VIEW V_BNK_POLICIES AS
               SELECT "id" AS id, "code" AS code, "name" AS name, "description" AS description,
                      "category" AS category, "effective_at" AS effective_at
-              FROM "public"."policies"@PG_LINK
+              FROM "public"."policies"@PG_LINK WHERE ROWNUM >= 1
               /
       rollback:
         - sql: { sql: DROP VIEW V_BNK_POLICIES }
@@ -81,6 +95,7 @@ databaseChangeLog:
   - changeSet:
       id: adb-004-view-bnk-rules
       author: aidatagateway
+      runOnChange: true
       changes:
         - sql:
             endDelimiter: "/"
@@ -94,7 +109,7 @@ databaseChangeLog:
                      "threshold_count" AS threshold_count,
                      "threshold_window" AS threshold_window,
                      "severity" AS severity
-              FROM "public"."rules"@PG_LINK
+              FROM "public"."rules"@PG_LINK WHERE ROWNUM >= 1
               /
       rollback:
         - sql: { sql: DROP VIEW V_BNK_RULES }

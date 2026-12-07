@@ -298,11 +298,33 @@ more than one mode:
 - **50–90 s and failed** — the agents almost certainly finished. Check
   `user_ai_agent_task_history` for the execution; if every task is `SUCCEEDED`
   the answer was recoverable and the log will carry `event=run_team_recovered`.
+- **~135 s and failed with `ORA-20053 ... Maximum total iterations reached`** —
+  the first agent's SQL tool failed on every call and it retried until the cap
+  of 20. Run the tool-health query below; the usual cause is a view over a link
+  without `WHERE ROWNUM >= 1`, which fails every query with `ORA-16950`.
+- **Succeeded, but the answer is generic and cites no data** — same cause, the
+  agent gave up before the cap. The run reads `SUCCEEDED` in the catalog; only
+  the tool-health query shows it.
 - **300–450 ms and failed** — a gateway error surfacing on the agent path. One
   transparent retry is already applied; a second consecutive failure means the
   gateway is genuinely down, so check `/api/v1/diag/links/probe`.
 - **Slow but successful** — not a fault. `RUN_TEAM` latency varies with LLM
   load; spikes to 150 s were measured on a healthy system.
+
+Tool calls never raise: a failed query is a successful tool result carrying the
+error text. List the ones that failed in the last day.
+
+```sql
+-- adb
+SELECT x.team_exec_id, x.task_order, x.tool_name,
+       REGEXP_SUBSTR(x.output, 'ORA-[0-9]+[^"]*') AS ora
+FROM   user_ai_agent_tool_history x
+WHERE  x.start_date > SYSTIMESTAMP - 1
+AND    DBMS_LOB.INSTR(x.output, 'Exception encountered') > 0
+ORDER  BY x.start_date DESC;
+```
+
+Expect: no rows on a healthy system.
 
 Full diagnosis, and the explanations that were tried and abandoned, in
 [`known-limitation-pg-link-gateway.md`](./known-limitation-pg-link-gateway.md).

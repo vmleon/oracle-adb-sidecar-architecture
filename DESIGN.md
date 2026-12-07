@@ -77,6 +77,16 @@ retry fails on a duplicate-object error rather than converging. The ops playbook
 additionally handles the stale `DATABASECHANGELOGLOCK` case by releasing the lock
 and retrying.
 
+**Views over links carry `WHERE ROWNUM >= 1`.** Select AI runs the SQL its
+agents generate through an execution path that rejects a "fully remote
+statement" with `ORA-16950`, and a query whose tables all sit behind one link is
+exactly that. The always-true predicate stops the optimizer merging the view, so
+each remote table is fetched on its own and the statement stays local. Joins
+between federated views are therefore performed on the gateway rather than
+pushed to the source, which is fine at demo data volumes and also keeps
+`UPPER()` out of the SQL handed to the PostgreSQL gateway, which rejects it in
+joins.
+
 **The gateway authenticates as itself.** Select AI profiles and the vector index
 use `OCI$RESOURCE_PRINCIPAL`, so no API key or private key travels through
 Terraform variables, cloud-init, or Liquibase parameters. Terraform creates the
