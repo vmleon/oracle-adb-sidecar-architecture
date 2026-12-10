@@ -12,6 +12,7 @@ number, and `ORA-01010` appears in more than one of them.
 | ~135 s     | `ORA-20053 ... Maximum total iterations reached`             | [4. Fully remote statement](#4-fully-remote-statement) |
 | 50–150 s   | Success, but the answer cites no account, amount or rule     | 4 again: the agent gave up before the cap |
 | 50–150 s   | Success with data                                            | Normal. Latency varies with LLM load; 150 s was measured on a healthy system. |
+| any, within 2 h of `provision` | OCI Generative AI refuses to authorise          | Resource-principal token cache. [`DEPLOY.md`](../DEPLOY.md), Tenancy permissions. |
 
 How the pieces connect:
 
@@ -42,6 +43,8 @@ ORA-06512: at "C##CLOUD$SERVICE.DBMS_CLOUD_AI_AGENT", line 14004
 **Cause.** `RUN_TEAM` validates the `conversation_id` in `params` against
 `USER_CLOUD_AI_CONVERSATIONS` and rejects ids it has never seen. Ids must come
 from `DBMS_CLOUD_AI.CREATE_CONVERSATION`, called by the same database user.
+The Oracle docs say only that a new id "starts a new conversation thread"; the
+rejection is the behaviour observed on 23.26.x.
 Omitting `params` fails too, with `ORA-01400: cannot insert NULL into
 ...CONVERSATION_PROMPT$.CONVERSATION_ID#`.
 
@@ -84,7 +87,7 @@ ORA-02063: preceding line from PG_LINK
 ```
 
 **Cause.** The OCI-managed PostgreSQL gateway drops its worker after 5 idle
-minutes (`HS_IDLE_TIMEOUT`, not tunable). `RUN_TEAM` touches every entry in
+minutes (observed; the docs state no timeout). `RUN_TEAM` touches every entry in
 `USER_DB_LINKS`, so a call that lands on a dead worker fails fast, and the next
 call gets a fresh worker and succeeds.
 
@@ -137,7 +140,7 @@ ORA-16950: Remote mapped cursors are not supported by this feature.
 
 The same statement runs from a plain session and through every public
 `DBMS_SQL` route, so the rejection is internal to the package. Both links are
-affected.
+affected. No Oracle doc describes the restriction.
 
 The tool never raises. The failure comes back as a successful tool result whose
 text starts `Sorry, unfortunately a valid SELECT statement could not be

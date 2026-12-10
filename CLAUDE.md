@@ -70,6 +70,11 @@ cloud-init, or Liquibase parameters.
 
 ## Conventions
 
+- **Oracle's name for the pattern is the Live AI Hub** (formerly AI Proxy
+  Database). The repo's own label is AI Data Gateway; docs say both once, then
+  use the repo's. Check the Select AI Capability Matrix before claiming a
+  feature needs 26ai: NL2SQL and agents run on 19c, RAG and the vector index
+  do not.
 - **Tier words are `ops`, `frontend`, `backend`, `databases`** — everywhere:
   the `modules/tier` calls in [main.tf](deploy/terraform/main.tf), Ansible
   playbook directories, inventory groups, bootstrap paths. Never `front` /

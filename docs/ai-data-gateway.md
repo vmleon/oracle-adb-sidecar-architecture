@@ -10,9 +10,10 @@ Naming history (this trips people up):
 
 - **2024:** "Sidecar" (informal blog name)
 - **2025:** "AI Proxy Database" (first official docs)
-- **2026:** "AI Data Gateway" (current name; the older terms are still scattered in the docs)
+- **2026:** "AI Data Gateway" (interim; still the name in the 19c Select AI guide, and the name this repo uses)
+- **Late 2026:** "Live AI Hub" (current; the docs say "formerly called AI Proxy Database")
 
-So if a DBA reads "sidecar," "AI Proxy DB," and "AI Data Gateway" — they're the same thing.
+So if a DBA reads "sidecar," "AI Proxy DB," "AI Data Gateway" and "Live AI Hub" — they're the same thing.
 
 ## 2. Why it exists (the problem it solves)
 
@@ -86,7 +87,7 @@ Not unless you ask Select AI to _run the result_ and feed rows back to a chat pr
 Yes, via Database Links. Heterogeneous-Services gateway agents (or DBMS_CLOUD-managed credentials on ADB) handle non-Oracle.
 
 **Q: Can I use this with an old 19c on-prem database I can't upgrade?**
-Yes, as a _source_. Put the Gateway on ADB or 26ai, point a DB Link at the 19c instance, expose views, register them in the AI profile.
+Yes, as a _source_. Put the Gateway on ADB or 26ai, point a DB Link at the 19c instance, expose views, register them in the AI profile. A 19c database on 19.30 or later can also _host_ Select AI NL2SQL and the agent framework itself; only RAG and the vector index need 26ai.
 
 **Q: How is this different from Oracle Database Gateway (the Heterogeneous Services product, e.g. DG4ODBC)?**
 The classic **Oracle Database Gateway** is the _plumbing_ (a per-source agent + ODBC driver) that lets a DB Link reach a non-Oracle system. The **AI Data Gateway** is a _role_ an Autonomous/AI DB plays for Select AI. They're complementary: an AI Data Gateway often _uses_ a Database Gateway under the hood to reach Postgres, DB2, etc.
@@ -105,7 +106,7 @@ Yes — and it usually does. Local tables, views over remote tables, and federat
 
 ## 7. One-line definitions to keep handy
 
-- **AI Data Gateway** — an Autonomous AI DB (or AI DB 26ai) acting as Select AI's home, exposing remote data via local metadata objects.
+- **Live AI Hub** (AI Data Gateway in this repo) — an Autonomous AI DB (or AI DB 26ai) acting as Select AI's home, exposing remote data via local metadata objects.
 - **Database Link** — credential-based, classic Oracle pipe to any DB, Oracle or not, on-prem or cloud.
 - **Cloud Link** — Autonomous-only, provider publishes once, consumers discover and read without credentials.
 - **Table Hyperlink** — Autonomous-only, signed REST URL pointing at an Autonomous table; consumed as an external table.
@@ -113,8 +114,8 @@ Yes — and it usually does. Local tables, views over remote tables, and federat
 
 ## Sources
 
-- [AI Data Gateway / sidecar — ADB Serverless docs](https://docs.oracle.com/en-us/iaas/autonomous-database-serverless/doc/select-ai-dblinks.html)
-- [AI Proxy Database — AI DB 26ai docs](https://docs.oracle.com/en/database/oracle/oracle-database/26/selai/select-ai-sidecar-databases.html)
+- [Live AI Hub — ADB Serverless docs](https://docs.oracle.com/en-us/iaas/autonomous-database-serverless/doc/select-ai-dblinks.html)
+- [Live AI Hub — AI DB 26ai docs](https://docs.oracle.com/en/database/oracle/oracle-database/26/selai/select-ai-sidecar-databases.html)
 - [Select AI examples](https://docs.oracle.com/en-us/iaas/autonomous-database-serverless/doc/select-ai-examples.html)
 - [Create Federated Tables using Table Hyperlinks](https://docs.oracle.com/en-us/iaas/autonomous-database-serverless/doc/create-federated-tables.html)
 - [About Table Hyperlinks on Autonomous AI Database](https://docs.oracle.com/en-us/iaas/autonomous-database-serverless/doc/autonomous-table-hyperlink-about.html)

@@ -65,7 +65,7 @@ databaseChangeLog:
                     ],
                     "region": "${genai_region}",
                     "oci_compartment_id": "${oci_genai_compartment_id}",
-                    "oci_apiformat": "GENERIC"
+                    "model": "meta.llama-3.3-70b-instruct"
                   }');
               END;
               /
@@ -93,7 +93,7 @@ databaseChangeLog:
                     ],
                     "region": "${genai_region}",
                     "oci_compartment_id": "${oci_genai_compartment_id}",
-                    "oci_apiformat": "GENERIC"
+                    "model": "meta.llama-3.3-70b-instruct"
                   }');
               END;
               /
@@ -123,7 +123,7 @@ databaseChangeLog:
                     ],
                     "region": "${genai_region}",
                     "oci_compartment_id": "${oci_genai_compartment_id}",
-                    "oci_apiformat": "GENERIC"
+                    "model": "meta.llama-3.3-70b-instruct"
                   }');
               END;
               /
@@ -149,7 +149,7 @@ databaseChangeLog:
                     "embedding_model": "cohere.embed-v4.0",
                     "region": "${genai_region}",
                     "oci_compartment_id": "${oci_genai_compartment_id}",
-                    "oci_apiformat": "GENERIC"
+                    "model": "meta.llama-3.3-70b-instruct"
                   }');
               END;
               /
@@ -173,7 +173,7 @@ databaseChangeLog:
                     "credential_name": "OCI$RESOURCE_PRINCIPAL",
                     "region": "${genai_region}",
                     "oci_compartment_id": "${oci_genai_compartment_id}",
-                    "oci_apiformat": "GENERIC"
+                    "model": "meta.llama-3.3-70b-instruct"
                   }');
               END;
               /

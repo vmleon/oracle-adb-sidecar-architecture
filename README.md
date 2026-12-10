@@ -9,11 +9,11 @@ The gateway reaches the production databases over database links and exposes
 their tables as views. Select AI runs NL2SQL over those views; a vector RAG
 index and a four-agent team built with the Select AI Agent framework sit on
 top. The application is unchanged: it keeps its own connections, and only the
-AI features call the gateway. Oracle documents the pattern as the AI Proxy
-Database.
+AI features call the gateway. Oracle's name for the pattern is the **Live AI
+Hub**, formerly the AI Proxy Database; this repo calls it the AI Data Gateway.
 
-The pattern works against any Oracle Database, 19c included. Only the vector
-and agent surfaces need 26ai.
+NL2SQL and the agent team also run on Oracle Database 19c (19.30 or later).
+Only the vector index and RAG need 26ai.
 
 ```mermaid
 flowchart LR
@@ -111,7 +111,9 @@ Then follow [`DEPLOY.md`](DEPLOY.md): `setup`, `build`, `provision`, `status`.
 
 ## Oracle references
 
-- [Use Autonomous AI Database as an AI Proxy for Select AI](https://docs.oracle.com/en/database/oracle/oracle-database/26/selai/select-ai-sidecar-databases.html),
+- [Use Live AI Hub for Select AI NL2SQL](https://docs.oracle.com/en/database/oracle/oracle-database/26/selai/select-ai-sidecar-databases.html),
   the Select AI User's Guide page that defines the pattern.
-- [Use an AI Proxy Database for Select AI NL2SQL](https://docs.oracle.com/en-us/iaas/autonomous-database-serverless/doc/select-ai-dblinks.html),
-  the same pattern in the ADB Serverless docs, with the supported heterogeneous engines.
+- [Use Live AI Hub for Select AI NL2SQL](https://docs.oracle.com/en-us/iaas/autonomous-database-serverless/doc/select-ai-dblinks.html),
+  the same page in the ADB Serverless docs, with the supported external sources.
+- [Select AI and Select AI Agent Capability Matrix](https://docs.oracle.com/pls/topic/lookup?ctx=en/cloud/paas/autonomous-database/serverless/adbsb&id=SAICM-GUID-163B5E15-03DE-437B-9570-03689ED7E1A8),
+  which feature runs on which database version.

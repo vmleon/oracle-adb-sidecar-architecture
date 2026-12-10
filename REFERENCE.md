@@ -12,7 +12,7 @@ A separate Oracle AI Database attached alongside the production databases,
 reaching into them over database links. AI features (NL2SQL, RAG, agents,
 vector search) run on the gateway; the application keeps its connections to
 production. Nothing is rehosted, no schema is rewritten, no data is copied.
-Oracle documents the pattern as the **AI Proxy Database**.
+Oracle's name for it is the **Live AI Hub**, formerly the AI Proxy Database.
 
 It needs network reach to the production databases and a way to authenticate
 to the model provider.
@@ -67,8 +67,8 @@ Heterogeneous gateway limits:
   [`docs/known-limitation-mongodb-federation.md`](docs/known-limitation-mongodb-federation.md).
 - **PostgreSQL `text` arrives as Oracle `LONG`**, which cannot be filtered,
   joined or rendered as JSON. Declare long text `varchar(n)`.
-- **The PostgreSQL gateway drops idle sessions after 5 minutes**, not tunable.
-  One transparent retry absorbs it.
+- **The PostgreSQL gateway drops idle sessions after about 5 minutes.** Observed;
+  the Oracle docs state no timeout. One transparent retry absorbs it.
 - **Check the support matrix** before pinning target versions:
 
   ```sql
@@ -103,11 +103,18 @@ BEGIN
       ],
       "region": "us-chicago-1",
       "oci_compartment_id": "<genai-compartment-ocid>",
-      "oci_apiformat": "GENERIC"
+      "model": "meta.llama-3.3-70b-instruct"
     }');
 END;
 /
 ```
+
+**Pin `model`.** Without it the profile runs Select AI's default for the
+provider (`meta.llama-3.3-70b-instruct` for OCI today), and a retirement can
+change the model under a running deployment. `./manage.py status` lists each
+pinned model's state and on-demand retirement date in the GenAI region, read
+from the OCI API. `oci_apiformat` is only for dedicated AI clusters and model
+OCIDs; on-demand models do not take it.
 
 **Use `OCI$RESOURCE_PRINCIPAL` as the credential.** The database authenticates
 to OCI as itself, so no key material is stored anywhere. Enable it once as
@@ -178,16 +185,17 @@ DBMS_CLOUD_AI_AGENT.CREATE_TEAM(
 Contract details that cost time if learned late:
 
 - `CREATE_TASK` accepts a **single** prior task name in `"input"`. Several, as
-  a string or a JSON array, yield `ORA-20051: Invalid value for task object`.
+  a string or a JSON array, yield `ORA-20051: Invalid value for task object`
+  (observed on 23.26.x; the docs say only "other tasks").
   In a sequential team each task already receives its predecessor's output.
 - `RUN_TEAM` requires a conversation id created server-side with
   `DBMS_CLOUD_AI.CREATE_CONVERSATION`, by the same user. A client-invented id
-  fails with `ORA-20050`. See
+  fails with `ORA-20050` (observed; the docs say a new id starts a new thread). See
   [`docs/run-team-failures.md`](docs/run-team-failures.md), mode 1.
 - A SQL tool never raises. A failed query comes back as a successful tool
   result whose text starts `Sorry, unfortunately a valid SELECT statement
-  could not be generated`, so the agent retries. After 20 tool calls the task
-  fails with `ORA-20053`; an agent that gives up earlier answers from the
+  could not be generated`, so the agent retries. After 20 tool calls (measured,
+  undocumented) the task fails with `ORA-20053`; an agent that gives up earlier answers from the
   prompt alone and the run still reads `SUCCEEDED`. Read
   `USER_AI_AGENT_TOOL_HISTORY` before trusting a green run.
 - Give each agent the narrowest profile that does its job. The profile's
@@ -245,9 +253,10 @@ SELECT * FROM GRAPH_TABLE (banking_graph
   COLUMNS (a.account_id AS a_id, t1.amount AS amt));
 ```
 
-Edge tables need source and destination key columns. A blockchain table cannot
-be altered to add them, so the graph is built on a mirrored copy, which is
-what this repo does on the gateway.
+Edge tables need source and destination key columns. The production table is a
+V1 blockchain table, which cannot add columns, and no blockchain table allows
+the `UPDATE` that would fill them, so the graph is built on a mirrored copy on
+the gateway.
 
 **To port it:** any domain with entities and transfers between them. Cycle,
 fan-out and threshold-stacking are domain-independent fraud shapes.
@@ -269,8 +278,9 @@ CREATE BLOCKCHAIN TABLE transactions (...)
 Verify with `DBMS_BLOCKCHAIN_TABLE.VERIFY_ROWS` on the owning database, not
 through a link.
 
-Constraints: single-row `INSERT` only (no `MERGE`, no `APPEND`, no distributed
-inserts), no `UPDATE` or `DELETE`, no `ALTER TABLE` shape changes.
+Constraints: no `UPDATE`, `DELETE` or `TRUNCATE` in either version. A V1 table
+(this one) cannot add or drop columns; a V2 table (`VERSION "v2"`, 23ai and
+later) can, and a V1 table cannot be converted in place.
 
 **To port it:** any append-only record of consequence: payments, audit events,
 consent, chain of custody.

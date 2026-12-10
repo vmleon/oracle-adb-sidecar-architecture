@@ -147,3 +147,19 @@ def test_compartment_choices_survives_a_parent_cycle():
 def test_compartment_choices_survives_a_parent_outside_the_list():
     data = [_compartment("a", "orphan", "ocid1.compartment..missing")]
     assert set(manage._compartment_choices(data, "t")) == {manage.TENANCY_ROOT, "orphan"}
+
+
+def test_profile_models_reads_pinned_models_once(tmp_path: Path):
+    f = tmp_path / "c.yaml"
+    f.write_text('"model": "a",\n"embedding_model": "e",\n"model": "a"\n')
+    assert manage._profile_models(f) == ["a", "e"]
+
+
+def test_model_retirement_skips_the_fine_tune_twin():
+    models = [
+        {"display-name": "m", "capabilities": ["CHAT", "FINE_TUNE"], "lifecycle-state": "ACTIVE"},
+        {"display-name": "m", "capabilities": ["CHAT"], "lifecycle-state": "ACTIVE",
+         "time-on-demand-retired": "2026-09-30T00:00:00+00:00"},
+    ]
+    assert manage._model_retirement(models, "m") == ("ACTIVE", "2026-09-30")
+    assert manage._model_retirement(models, "absent") is None

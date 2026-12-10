@@ -49,6 +49,10 @@ allow group <your-group> to manage policies in tenancy
 The dynamic group matches this one database by OCID, so the grant cannot widen
 as the compartment fills.
 
+The database caches its resource-principal token for up to two hours, so a new
+policy or dynamic group can take that long to take effect. Select AI calls that
+fail to authorise right after `provision` usually need only time.
+
 Without those rights, answer no when `setup` asks. Terraform skips both
 objects and `provision` prints the statements for an administrator to apply.
 Until they exist, every Select AI call fails to authenticate and the vector

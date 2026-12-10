@@ -37,7 +37,7 @@ talking points, and a **show** line naming the screen to flip to.
   in to an AI feature.
 - A stepping stone, not an end state. When production moves to 26ai the
   gateway folds in or stays as a dedicated AI tier. No rewrite either way.
-- Oracle's name in the docs is **AI Proxy Database**. This repo says
+- Oracle's name in the docs is **Live AI Hub**, formerly AI Proxy Database. This repo says
   **AI Data Gateway** because that is what the audience hears.
 
 **Show:** the README diagram.
@@ -47,8 +47,10 @@ talking points, and a **show** line naming the screen to flip to.
 **Headline:** Autonomous is the easy on-ramp. On-prem ships the same pieces.
 
 - Autonomous AI Database 26ai: managed credentials, zero install, minutes.
-- Oracle AI Database 26ai went GA on-prem in January 2026 with Select AI, AI
-  Proxy, the agent framework and hybrid vector indexes.
+- Oracle AI Database 26ai went GA on-prem in January 2026 with Select AI, the
+  Live AI Hub, the agent framework and hybrid vector indexes.
+- NL2SQL and the agent framework also run on Oracle Database 19c (19.30 or
+  later). Only RAG and the vector index need 26ai.
 - Cloud-only conveniences (managed credentials, Cloud Links, Table Hyperlinks)
   are replaced on-prem by the classic Database Gateway and Database Links.
 
@@ -92,9 +94,10 @@ edges. Three `GRAPH_TABLE (banking_graph MATCH ...)` queries, four cards:
 4. **Cross-border wires** by destination country, with OFAC jurisdictions
    flagged under `R-OFAC-001` / `P-OFAC-01`.
 
-The graph lives on the gateway because production `transactions` is a
-blockchain table and cannot gain the source and destination columns an edge
-table needs.
+The graph lives on the gateway because production `transactions` is a V1
+blockchain table, which cannot gain columns, and no blockchain table allows
+the `UPDATE` that would fill the source and destination columns an edge table
+needs.
 
 **Show:** `/fraud` live.
 

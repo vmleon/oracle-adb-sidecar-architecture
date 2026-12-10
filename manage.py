@@ -31,6 +31,8 @@ FRONTEND_DIR = PROJECT_ROOT / "src" / "frontend"
 BACKEND_JAR = BACKEND_DIR / "build" / "libs" / "backend-1.0.0.jar"
 FRONTEND_DIST = FRONTEND_DIR / "dist" / "frontend" / "browser"
 DATABASE_DIR = PROJECT_ROOT / "database"
+# The changelog that pins a model in every Select AI profile; `status` reads the names back.
+ADB_PROFILES_CHANGELOG = DATABASE_DIR / "liquibase" / "adb" / "005-select-ai-agents.yaml"
 OCI_CONFIG = Path.home() / ".oci" / "config"
 SSH_KEYS = [Path.home() / ".ssh" / "id_ed25519.pub", Path.home() / ".ssh" / "id_rsa.pub"]
 
@@ -54,7 +56,8 @@ OCI_PROBE_TIMEOUT = 10
 # Wide enough to probe every subscribed region in one pass.
 OCI_PROBE_WORKERS = 16
 # Proves a region hosts OCI Generative AI, which the Select AI profiles and the
-# agent team call. Being subscribed to a region says nothing about that.
+# agent team call. Being subscribed to a region says nothing about that. The
+# same listing carries each model's retirement date, which `status` reports.
 REGION_PROBE = ["generative-ai", "model-collection", "list-models"]
 # Deploying straight into the tenancy root is legitimate, so it is offered as a
 # compartment in its own right rather than only as the ancestor of the others.
@@ -242,6 +245,24 @@ def _oci_json(args: list[str], profile: str, region: str | None = None,
         return json.loads(r.stdout)["data"]
     except (json.JSONDecodeError, KeyError):
         return None  # a `list` that matches nothing prints nothing at all
+
+
+def _profile_models(changelog: Path = ADB_PROFILES_CHANGELOG) -> list[str]:
+    """Every model the Select AI profiles pin, in changelog order, without repeats."""
+    names = re.findall(r'"(?:model|embedding_model)"\s*:\s*"([^"]+)"', changelog.read_text())
+    return list(dict.fromkeys(names))
+
+
+def _model_retirement(models: list[dict], name: str) -> tuple[str, str | None] | None:
+    """(lifecycle state, on-demand retirement date) of the on-demand model `name`, or None when the region lacks it.
+
+    A model listed twice is once the fine-tuning base, which never retires; only
+    the on-demand entry carries the date Select AI profiles are subject to.
+    """
+    for m in models:
+        if m.get("display-name") == name and "FINE_TUNE" not in (m.get("capabilities") or []):
+            return m.get("lifecycle-state"), (m.get("time-on-demand-retired") or "")[:10] or None
+    return None
 
 
 def _oci_tenancy(profile: str, path: Path = OCI_CONFIG) -> str | None:
@@ -499,8 +520,8 @@ def deploy():
 
 @app.command()
 def status():
-    """Print endpoints, the readiness of every database, and where to look when a tier is not up."""
-    load_config()
+    """Print endpoints, the readiness of every database, the Select AI models' retirement dates, and where to look when a tier is not up."""
+    cfg = load_config()
     out = _tf_outputs()
     lb, ops = out["lb_public_ip"], out["ops_public_ip"]
     console.print(f"Frontend      http://{lb}")
@@ -518,6 +539,20 @@ def status():
             console.print(f"  {mark} {component:<10} {state}")
     except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
         console.print(f"\n[yellow]Backend not answering yet[/yellow] ({e}).")
+
+    console.print(f"\nSelect AI models in {cfg['GENAI_REGION']}:")
+    listing = _oci_json([*REGION_PROBE, "--compartment-id", cfg["GENAI_COMPARTMENT_OCID"]],
+                        cfg["OCI_PROFILE"], cfg["GENAI_REGION"])
+    if listing is None:
+        console.print("  [yellow]oci generative-ai did not answer[/yellow]")
+    for name in _profile_models():
+        found = _model_retirement(listing["items"], name) if listing else None
+        if found is None:
+            console.print(f"  [red]✗[/red] {name:<40} not offered in this region")
+        elif found[1]:
+            console.print(f"  [yellow]![/yellow] {name:<40} {found[0]}, on-demand retirement {found[1]}")
+        else:
+            console.print(f"  [green]✓[/green] {name:<40} {found[0]}, no retirement scheduled")
 
     console.print(f"\nA tier is built when {BOOTSTRAP_OK} exists on it; "
                   f"until then follow {BOOTSTRAP_LOG}.")

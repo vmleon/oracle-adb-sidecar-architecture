@@ -27,7 +27,8 @@ ORA-20000: Invalid host name 10.0.3.231 specified
 ORA-06512: at "C##CLOUD$SERVICE.DBMS_CLOUD_DBLINK_INTERNAL", ...
 ```
 
-Pass the VCN-internal FQDN,
+The Oracle docs state no such rule; this is the behaviour on 23.26.x. Pass the
+VCN-internal FQDN,
 `<hostname_label>.<subnet_dns_label>.<vcn_dns_label>.oraclevcn.com`. The
 `databases` compute is created with `assign_private_dns_record = true`, so OCI
 registers it in the VCN resolver. Terraform builds the name as
@@ -114,10 +115,12 @@ Rules of the PostgreSQL gateway:
   `LONG`, which cannot be filtered, joined, passed to a function or rendered as
   JSON (`ORA-00997`, `ORA-00932`). `varchar(1000)` arrives as `VARCHAR2(1000)`.
   See [`004-description-varchar.yaml`](../database/liquibase/postgres/004-description-varchar.yaml).
-- **Query is the first-class operation.** Single-row DML works, DDL does not,
-  and there is no two-phase commit across the gateway.
-- **The gateway drops idle workers after 5 minutes** and the timeout is not
-  tunable. The first call after idling can fail with `ORA-28511`; the next
+  The docs also list a `longtovarchar=true` gateway parameter that returns
+  `LONG` columns as `VARCHAR2`, untried here: [`BACKLOG.md`](../BACKLOG.md), item 9.
+- **Query only.** Oracle: "updates are not supported" through Oracle-managed
+  heterogeneous connectivity. No DML, no DDL.
+- **The gateway drops idle workers after about 5 minutes.** Observed; the docs
+  state no timeout. The first call after idling can fail with `ORA-28511`; the next
   succeeds. The backend retries once:
   [`run-team-failures.md`](run-team-failures.md), mode 2.
 - `HETEROGENEOUS_CONNECTIVITY_INFO` lists the optional `gateway_params`

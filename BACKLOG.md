@@ -84,3 +84,11 @@ Stand up an ADG standby of the production Oracle and point `ORAFREE_LINK` in
 standby, so read-heavy demo traffic stays off the primary. Provision the
 standby (module, networking, redo transport, broker), confirm `PG_LINK` is
 unaffected, and validate that failover does not break the federated path.
+
+## 9. Try `longtovarchar` on the PostgreSQL link
+
+The Oracle-managed gateway accepts `longtovarchar=true` in `gateway_params`,
+returning `LONG` columns as `VARCHAR2` of up to 32,767 bytes. If it works
+through `PG_LINK`, the `text` to `varchar(1000)` change in
+[`004-description-varchar.yaml`](database/liquibase/postgres/004-description-varchar.yaml)
+becomes unnecessary and the gateway stops dictating the production schema.

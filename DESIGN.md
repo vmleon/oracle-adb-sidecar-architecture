@@ -109,9 +109,10 @@ administrator.
 (PAR expiry, ops settle window), `random` (name suffixes). The wallet is a
 base64 output uploaded to Object Storage, never written to local disk.
 
-**The fraud graph lives on the gateway.** Production `transactions` is a
-blockchain table and cannot gain the source and destination key columns an
-edge table needs. `local_accounts` is mirrored from `V_BNK_ACCOUNTS` at deploy
+**The fraud graph lives on the gateway.** Production `transactions` is a V1
+blockchain table, which cannot gain columns, and no blockchain table allows the
+`UPDATE` that would fill the source and destination key columns an edge table
+needs. `local_accounts` is mirrored from `V_BNK_ACCOUNTS` at deploy
 time and `transaction_edges` is seeded with synthetic, account-ID-faithful
 patterns.
 
