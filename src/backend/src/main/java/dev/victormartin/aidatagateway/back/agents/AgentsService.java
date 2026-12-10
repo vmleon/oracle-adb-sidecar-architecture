@@ -104,7 +104,7 @@ public class AgentsService {
             "SELECT COUNT(*) FROM USER_AI_AGENT_TEAMS WHERE AGENT_TEAM_NAME = ? AND STATUS = 'ENABLED'";
 
     // One transparent retry on the heterogeneous-gateway idle drop (mode A in
-    // docs/known-limitation-pg-link-gateway.md). The gateway closes idle RPC
+    // docs/run-team-failures.md). The gateway closes idle RPC
     // connections at HS_IDLE_TIMEOUT (~5 min, not tunable) and the very next
     // call lands on a fresh worker, so a prompt arriving on a just-dropped
     // connection succeeds on the retry instead of surfacing ORA-28511.

@@ -105,15 +105,29 @@ open with an SSH preamble.
 Root docs are [README.md](README.md) (hub), [DEPLOY.md](DEPLOY.md) (runbook),
 [DEMO.md](DEMO.md) (narrative), [REFERENCE.md](REFERENCE.md) (portable DDL
 guide), [DESIGN.md](DESIGN.md) (decisions), [BACKLOG.md](BACKLOG.md)
-(unbuilt). Keep steps out of REFERENCE and concepts out of DEPLOY and DEMO.
-Deep dives go in `docs/` with kebab-case filenames and an entry in
-[docs/README.md](docs/README.md).
+(unbuilt). Deep dives go in `docs/` with kebab-case filenames and an entry in
+[docs/README.md](docs/README.md), which indexes them by symptom and by topic.
 
-One runnable command per code block, with a sentence above it and no comments
-inside it. End every verification step with a one-line `Expect:` stating the
-success result. Link every file you name. Write in the present tense,
-describing the system as it is now: no changelogs, no "previously", no status
-markers.
+Every cross-cutting topic has exactly one home; everywhere else it is one
+sentence plus a link. `RUN_TEAM` failures, `ROWNUM >= 1` and the conversation
+id live in [docs/run-team-failures.md](docs/run-team-failures.md); the
+PostgreSQL gateway rules in [docs/federated-queries.md](docs/federated-queries.md);
+MongoDB not being federated in
+[docs/known-limitation-mongodb-federation.md](docs/known-limitation-mongodb-federation.md);
+resource principal and tenancy IAM in DEPLOY; the pitch in README. Keep steps
+out of REFERENCE and concepts out of DEPLOY and DEMO.
+
+Every doc opens with one or two lines saying what it is and when to open it,
+then gets to the content. Lead with the error text, then the cause, then the
+fix. No narrative about how something was learned.
+
+Runbooks (DEPLOY and any step-by-step doc) use one runnable command per code
+block, with a sentence above it and no comments inside it, and end every
+verification step with a one-line `Expect:` stating the success result.
+[docs/troubleshooting.md](docs/troubleshooting.md) is a cheat sheet and is the
+one exception: grouped commands with inline comments are fine there. Link
+every file you name. Write in the present tense, describing the system as it
+is now: no changelogs, no "previously", no status markers.
 
 ## Tests
 

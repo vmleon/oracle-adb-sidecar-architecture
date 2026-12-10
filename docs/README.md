@@ -1,14 +1,28 @@
 # Docs
 
-Deep dives that don't belong in the root-level docs. Start at
-[`../README.md`](../README.md) for what the demo is and
-[`../DEPLOY.md`](../DEPLOY.md) for how to stand it up.
+Deep dives. Start at [`../README.md`](../README.md) for what the demo is and
+[`../DEPLOY.md`](../DEPLOY.md) to stand it up.
 
-| File                                                                             | What it covers                                                                                                                                                                                                     |
-| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [ai-data-gateway.md](ai-data-gateway.md)                                         | The AI Data Gateway pattern explained for a non-specialist audience.                                                                                                                                               |
-| [federated-queries.md](federated-queries.md)                                     | How Autonomous AI Database 26ai reaches the production Oracle and PostgreSQL through `DBMS_CLOUD_ADMIN.CREATE_DATABASE_LINK`, and the two hard requirements (DNS-resolvable hostname, Mongo data outside `admin`). |
-| [troubleshooting.md](troubleshooting.md)                                         | Day-two playbook per tier — how to reach each host, tail each log, and probe each database from the ops bastion.                                                                                                   |
-| [run-team-conversation-contract.md](run-team-conversation-contract.md)           | The catalog-registered conversation id that `DBMS_CLOUD_AI_AGENT.RUN_TEAM` requires, and how the backend satisfies it.                                                                                             |
-| [known-limitation-mongodb-federation.md](known-limitation-mongodb-federation.md) | Why MongoDB is not federated through the gateway — full reproducer for the heterogeneous-gateway `object not found` behaviour.                                                                                     |
-| [known-limitation-pg-link-gateway.md](known-limitation-pg-link-gateway.md) | `RUN_TEAM` reliability: the fully remote statement that fails every SQL tool call (`ORA-16950`), the gateway idle drop, the return-path failure that still delivers an answer, and the explanations tried and abandoned. |
+## By symptom
+
+| You see                                                              | Open                                                                                         |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `RUN_TEAM` fails, or succeeds with an answer that cites no data      | [run-team-failures.md](run-team-failures.md)                                                 |
+| `ORA-16950` in the tool history                                      | [run-team-failures.md](run-team-failures.md), mode 4                                         |
+| `ORA-28511` lost RPC connection                                      | [run-team-failures.md](run-team-failures.md), mode 2                                         |
+| `ORA-20050` conversation does not exist                              | [run-team-failures.md](run-team-failures.md), mode 1                                         |
+| `object not found` through `MONGO_LINK`                              | [known-limitation-mongodb-federation.md](known-limitation-mongodb-federation.md)             |
+| `ORA-20000: Invalid host name` creating a link                       | [federated-queries.md](federated-queries.md)                                                 |
+| `relation "postgres.x" does not exist`, then `transaction is aborted` | [federated-queries.md](federated-queries.md), PostgreSQL rules                               |
+| Liquibase `Could not acquire change log lock`                        | [troubleshooting.md](troubleshooting.md)                                                     |
+| A tier never comes `UP`                                              | [troubleshooting.md](troubleshooting.md)                                                     |
+
+## By topic
+
+| File                                                                             | What it covers                                                                                  |
+| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| [ai-data-gateway.md](ai-data-gateway.md)                                         | The AI Data Gateway pattern explained for DBAs: naming, the four federation mechanisms, Q&A.    |
+| [federated-queries.md](federated-queries.md)                                     | One database link per engine, the views over them, and the rules of the PostgreSQL gateway.     |
+| [run-team-failures.md](run-team-failures.md)                                     | The four ways `RUN_TEAM` fails, how to tell them apart by elapsed time, and the fix for each.    |
+| [known-limitation-mongodb-federation.md](known-limitation-mongodb-federation.md) | Reproducer for the MongoDB gateway returning `object not found` for every collection.           |
+| [troubleshooting.md](troubleshooting.md)                                         | Day-two cheat sheet: reach each host, probe each database, read each log, re-run a playbook.    |

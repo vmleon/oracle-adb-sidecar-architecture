@@ -1,37 +1,32 @@
 # Reference
 
-A portable field guide to the Oracle building blocks this repo uses: what each
-one does, the DDL that creates it here, and what to change to port it to another
-domain. Banking is the demo; the shapes below are the reusable part.
+The Oracle building blocks this repo uses: what each one does, the DDL that
+creates it here, and what to change to port it to another domain. Banking is
+the demo; the shapes are the reusable part.
 
 ---
 
 ## 1. The AI Data Gateway
 
-**What it is.** A separate Oracle AI Database attached alongside the production
-databases, reaching into them over database links. AI features (NL2SQL, RAG,
-agents, vector search) run on the gateway; the application keeps its existing
-connections to production. Oracle documents the pattern as the **AI Proxy
-Database** / **Select AI Sidecar**.
+A separate Oracle AI Database attached alongside the production databases,
+reaching into them over database links. AI features (NL2SQL, RAG, agents,
+vector search) run on the gateway; the application keeps its connections to
+production. Nothing is rehosted, no schema is rewritten, no data is copied.
+Oracle documents the pattern as the **AI Proxy Database**.
 
-**Why a separate database.** The production stores keep their engine, version,
-and lifecycle. Nothing is rehosted, no schema is rewritten, and no data is
-copied into a parallel AI stack. The gateway is additive and removable.
+It needs network reach to the production databases and a way to authenticate
+to the model provider.
 
-**What it needs.** The gateway must be able to reach the production databases on
-the network, and it must be able to authenticate to the model provider.
-
-**To port it:** point the links at your production databases and replace the
-`V_BNK_*` views with views over your own tables. Nothing else in the pattern
-changes.
+**To port it:** point the links at your databases and replace the `V_BNK_*`
+views with views over your tables. Nothing else changes.
 
 ---
 
 ## 2. Federated views over `DB_LINK`
 
-Oracle-to-Oracle links use a credential plus a direct connect string.
-Heterogeneous targets (PostgreSQL, MySQL, SQL Server, MongoDB) go through
-Oracle-Managed Heterogeneous Connectivity, selected by `gateway_params`.
+Oracle-to-Oracle links use a credential plus a connect string. Heterogeneous
+targets (PostgreSQL, MySQL, SQL Server, MongoDB) go through Oracle-Managed
+Heterogeneous Connectivity, selected by `gateway_params`.
 
 ```sql
 BEGIN
@@ -51,46 +46,30 @@ CREATE OR REPLACE VIEW v_bnk_policies AS
   SELECT * FROM policies@PG_LINK WHERE ROWNUM >= 1;
 ```
 
-**Three hard requirements**, all easy to miss:
+Three rules, all easy to miss:
 
-- The `hostname` must be **DNS-resolvable from the ADB private endpoint** — an
-  IP address is rejected. This repo passes the VCN-internal FQDN of the
+- **`hostname` must be DNS-resolvable from the ADB private endpoint.** An IP
+  address is rejected. This repo passes the VCN-internal FQDN of the
   `databases` instance.
-- Every link and credential is created inside a DROP-if-exists guard. A
-  connection drop part-way through the changelog otherwise leaves a half-applied
-  link, and the retry dies on `ORA-02011: duplicate database link name`.
-- Every view over a link ends in `WHERE ROWNUM >= 1`. Without it Oracle ships a
-  query that touches only one link's tables to that site whole, as a "fully
-  remote statement", and Select AI cannot execute one: every SQL tool call
-  fails with `ORA-16950` and the agent retries until it hits its iteration cap.
-  The always-true predicate keeps the view from being merged, so each remote
-  table is fetched on its own and joined and filtered locally. It also keeps
-  `UPPER()` and subqueries out of the SQL handed to the PostgreSQL gateway,
-  which rejects them in joins with `ORA-02070`. Details and the shapes that do
-  not work:
-  [`docs/known-limitation-pg-link-gateway.md`](docs/known-limitation-pg-link-gateway.md).
+- **Wrap every link and credential in a DROP-if-exists guard.** A connection
+  drop mid-changelog otherwise leaves a half-applied link, and the retry dies
+  on `ORA-02011: duplicate database link name`.
+- **End every view over a link in `WHERE ROWNUM >= 1`.** Without it, a query
+  whose tables all sit behind one link is shipped to that site whole, and
+  Select AI cannot run it (`ORA-16950`); every SQL tool call fails until the
+  agent hits its iteration cap. Why, and the shapes that do not work:
+  [`docs/run-team-failures.md`](docs/run-team-failures.md), mode 4.
 
-Full walkthrough: [`docs/federated-queries.md`](docs/federated-queries.md).
-
-**To port it:** one link per production database, one view per table you want AI
-features to see. Keep the view names stable — they are the NL2SQL surface.
-
-### Heterogeneous gateway limits worth knowing up front
+Heterogeneous gateway limits:
 
 - **MongoDB is not usable through the gateway.** Every collection reports
-  `object not found` regardless of how the link is created; the gateway never
-  issues a `listCollections` or `find` against the target. MongoDB stays
-  connected directly by the application in this repo. Reproducer:
+  `object not found`. Reproducer:
   [`docs/known-limitation-mongodb-federation.md`](docs/known-limitation-mongodb-federation.md).
 - **PostgreSQL `text` arrives as Oracle `LONG`**, which cannot be filtered,
-  joined through, passed to a function or rendered as JSON on the ADB side.
-  Declare long text columns `varchar(n)` on the PostgreSQL side; they arrive
-  as `VARCHAR2(n)`.
-- **The PostgreSQL gateway drops idle sessions after ~5 minutes** and the
-  timeout is not tunable, so the first call after an idle period can fail and
-  the next succeeds. One transparent retry absorbs it. Details:
-  [`docs/known-limitation-pg-link-gateway.md`](docs/known-limitation-pg-link-gateway.md).
-- **Check the support matrix for your target versions** before pinning them:
+  joined or rendered as JSON. Declare long text `varchar(n)`.
+- **The PostgreSQL gateway drops idle sessions after 5 minutes**, not tunable.
+  One transparent retry absorbs it.
+- **Check the support matrix** before pinning target versions:
 
   ```sql
   SELECT database_type, database_version, gateway_param_name
@@ -98,13 +77,18 @@ features to see. Keep the view names stable — they are the NL2SQL surface.
   WHERE  database_type IN ('postgres','mongodb');
   ```
 
+Full walkthrough: [`docs/federated-queries.md`](docs/federated-queries.md).
+
+**To port it:** one link per production database, one view per table the AI
+features should see. Keep the view names stable; they are the NL2SQL surface.
+
 ---
 
 ## 3. Select AI profiles (NL2SQL, RAG, chat)
 
-A profile binds a model provider, a credential, and a set of objects the model
-is allowed to see. Three modes are used here: NL2SQL (scoped to views), RAG
-(scoped to a vector index), and chat (no datasource).
+A profile binds a model provider, a credential and the objects the model may
+see. Three modes here: NL2SQL (scoped to views), RAG (scoped to a vector
+index), chat (no datasource).
 
 ```sql
 BEGIN
@@ -125,10 +109,9 @@ END;
 /
 ```
 
-**`OCI$RESOURCE_PRINCIPAL` is the credential to use.** The database
-authenticates to OCI as itself; no API key, private key, or fingerprint is ever
-stored in the database or passed through deployment variables. It is enabled
-once, as `ADMIN`:
+**Use `OCI$RESOURCE_PRINCIPAL` as the credential.** The database authenticates
+to OCI as itself, so no key material is stored anywhere. Enable it once as
+`ADMIN`:
 
 ```sql
 BEGIN
@@ -137,14 +120,12 @@ END;
 /
 ```
 
-This requires a dynamic group matching the database and a policy granting it
-`use generative-ai-family` (and `read objects` for any bucket a vector index
-reads). Both are Terraform resources here — `oci_identity_dynamic_group` and
-`oci_identity_policy` in `deploy/terraform/identity.tf` — created in the tenancy
-root so one policy can reach compartments anywhere in the tenancy. See
-[`DEPLOY.md`](DEPLOY.md), "Tenancy permissions".
+It needs a dynamic group matching the database and a policy granting
+`use generative-ai-family` (plus `read objects` on any bucket a vector index
+reads). Terraform creates both here: [`DEPLOY.md`](DEPLOY.md), "Tenancy
+permissions".
 
-**The profile also needs an outbound network ACL:**
+The profile also needs an outbound network ACL:
 
 ```sql
 BEGIN
@@ -158,12 +139,11 @@ END;
 ```
 
 **Scoping is the design decision.** One profile per audience, each seeing only
-the views that audience is allowed to query, rather than one profile over
-everything. That is what makes per-agent least privilege possible below.
+the views that audience may query. That is what makes per-agent least
+privilege possible below.
 
-**To port it:** change `object_list` to your views and the profile names to your
-domain. Table and column comments matter — the model reads them, so invest in
-them.
+**To port it:** change `object_list` to your views and rename the profiles.
+Table and column comments matter: the model reads them.
 
 ---
 
@@ -195,37 +175,35 @@ DBMS_CLOUD_AI_AGENT.CREATE_TEAM(
                   "process":"sequential"}');
 ```
 
-**Contract details that cost time if you learn them late:**
+Contract details that cost time if learned late:
 
-- `CREATE_TASK` accepts a **single** prior task name in `"input"`. Passing
-  several (as a string or a JSON array) yields `ORA-20051: Invalid value for
-task object`. In a sequential team each task already receives its immediate
-  predecessor's output, and the LLM can reach earlier tasks through the team's
-  conversation history.
-- `RUN_TEAM` requires a **catalog-registered conversation id**. It has to be
-  created server-side before the call, not invented by the client. See
-  [`docs/run-team-conversation-contract.md`](docs/run-team-conversation-contract.md).
-- A SQL tool never raises. A failed query comes back as a successful tool result
-  whose text starts `Sorry, unfortunately a valid SELECT statement could not be
-  generated` and ends `Exception encountered: ORA-...`, so the agent rephrases
-  and retries. After 20 tool calls the task fails with `ORA-20053 ... Maximum
-  total iterations reached without completion`; an agent that gives up earlier
-  answers from the prompt alone and the run still reads `SUCCEEDED`. Read
+- `CREATE_TASK` accepts a **single** prior task name in `"input"`. Several, as
+  a string or a JSON array, yield `ORA-20051: Invalid value for task object`.
+  In a sequential team each task already receives its predecessor's output.
+- `RUN_TEAM` requires a conversation id created server-side with
+  `DBMS_CLOUD_AI.CREATE_CONVERSATION`, by the same user. A client-invented id
+  fails with `ORA-20050`. See
+  [`docs/run-team-failures.md`](docs/run-team-failures.md), mode 1.
+- A SQL tool never raises. A failed query comes back as a successful tool
+  result whose text starts `Sorry, unfortunately a valid SELECT statement
+  could not be generated`, so the agent retries. After 20 tool calls the task
+  fails with `ORA-20053`; an agent that gives up earlier answers from the
+  prompt alone and the run still reads `SUCCEEDED`. Read
   `USER_AI_AGENT_TOOL_HISTORY` before trusting a green run.
-- Give each agent the narrowest profile that lets it do its job. The
-  `object_list` on that profile is the agent's data boundary.
+- Give each agent the narrowest profile that does its job. The profile's
+  `object_list` is the agent's data boundary.
 
-**To port it:** keep the four-object shape and the sequential process; swap the
-agent roles and instructions for your domain. A "gather facts → assess against
-policy → add context → synthesise" pipeline generalises well beyond banking.
+**To port it:** keep the four-object shape and the sequential process; swap
+roles and instructions. "Gather facts, assess against policy, add context,
+synthesise" generalises well beyond banking.
 
 ---
 
 ## 5. Vector RAG over documents
 
-`CREATE_VECTOR_INDEX` ingests an Object Storage prefix, chunks it, embeds it,
-and exposes it to a RAG-mode profile. No separate vector database, no embedding
-pipeline to operate.
+`CREATE_VECTOR_INDEX` ingests an Object Storage prefix, chunks it, embeds it
+and exposes it to a RAG-mode profile. No separate vector database, no
+embedding pipeline.
 
 ```sql
 BEGIN
@@ -241,19 +219,18 @@ END;
 /
 ```
 
-The index is attached to a profile via `"vector_index_name"`, and that profile is
-wrapped in a `RAG`-type tool for an agent to call.
+The index attaches to a profile via `"vector_index_name"`, and that profile is
+wrapped in a `RAG`-type tool for an agent.
 
-**To port it:** drop your policy/procedure/manual documents in a bucket and
-point `location` at it. Chunk size 1500 with 300 overlap is a reasonable default
-for prose policy documents.
+**To port it:** drop your policy or procedure documents in a bucket and point
+`location` at it. Chunk 1500 with overlap 300 suits prose documents.
 
 ---
 
 ## 6. SQL Property Graph
 
-Graph pattern matching in SQL, over ordinary tables. No separate graph database
-and no export step.
+Graph pattern matching in SQL over ordinary tables. No separate graph database,
+no export step.
 
 ```sql
 CREATE PROPERTY GRAPH banking_graph
@@ -268,21 +245,19 @@ SELECT * FROM GRAPH_TABLE (banking_graph
   COLUMNS (a.account_id AS a_id, t1.amount AS amt));
 ```
 
-**To port it:** any domain with entities and transfers between them — claims and
-providers, devices and sessions, suppliers and shipments. Cycle, fan-out, and
-threshold-stacking patterns are domain-independent fraud shapes.
+Edge tables need source and destination key columns. A blockchain table cannot
+be altered to add them, so the graph is built on a mirrored copy, which is
+what this repo does on the gateway.
 
-**Constraint worth planning around:** edges need source and destination key
-columns on the edge table. If the underlying table is a blockchain table it
-cannot be altered to add them, so the graph has to be built on a mirrored copy
-(which is what this repo does on the gateway).
+**To port it:** any domain with entities and transfers between them. Cycle,
+fan-out and threshold-stacking are domain-independent fraud shapes.
 
 ---
 
 ## 7. Blockchain tables
 
 A tamper-evident ledger table, hash-chained by the database. The application
-reads it like any other table — the chain columns are hidden.
+reads it like any table; the chain columns are hidden.
 
 ```sql
 CREATE BLOCKCHAIN TABLE transactions (...)
@@ -291,12 +266,11 @@ CREATE BLOCKCHAIN TABLE transactions (...)
   HASHING USING "SHA2_512" VERSION "v1";
 ```
 
-Verify with `DBMS_BLOCKCHAIN_TABLE.VERIFY_ROWS`, run on the owning database
-directly (not through a database link).
+Verify with `DBMS_BLOCKCHAIN_TABLE.VERIFY_ROWS` on the owning database, not
+through a link.
 
-**Constraints inherited from the feature:** single-row `INSERT` only (no
-`MERGE`, no `INSERT /*+ APPEND */`, no distributed-transaction inserts), no
-`UPDATE` or `DELETE`, and no `ALTER TABLE` shape changes.
+Constraints: single-row `INSERT` only (no `MERGE`, no `APPEND`, no distributed
+inserts), no `UPDATE` or `DELETE`, no `ALTER TABLE` shape changes.
 
-**To port it:** any append-only record of consequence — payments, audit events,
-consent records, chain-of-custody.
+**To port it:** any append-only record of consequence: payments, audit events,
+consent, chain of custody.

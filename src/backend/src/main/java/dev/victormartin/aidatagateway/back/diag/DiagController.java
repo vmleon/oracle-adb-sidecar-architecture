@@ -22,7 +22,7 @@ import java.util.Map;
 // Read-only diagnostic endpoints for the AI agent stack and the
 // heterogeneous-gateway DB_LINKs. All queries hit ADB. Designed to be
 // curl-able from ops (private VCN, no auth). Mirrors the manual
-// sqlcl steps documented in docs/known-limitation-pg-link-gateway.md_LINK_WEDGE.md.
+// sqlcl steps documented in docs/run-team-failures.md.
 @RestController
 @RequestMapping("/api/v1/diag")
 public class DiagController {

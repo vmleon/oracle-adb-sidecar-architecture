@@ -7,7 +7,7 @@ databaseChangeLog:
   # reached". The PostgreSQL gateway also rejects UPPER() and subqueries in
   # joins it is handed whole (ORA-02070). With the predicate each remote table
   # is fetched on its own and joined and filtered locally. See
-  # docs/known-limitation-pg-link-gateway.md.
+  # docs/run-team-failures.md.
   # ----- Oracle Free side (ORAFREE_LINK exists from 002-db-links.yaml) -----
   - changeSet:
       id: adb-004-view-bnk-customers
