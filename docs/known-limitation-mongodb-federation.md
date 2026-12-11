@@ -147,4 +147,4 @@ It recovered on the next query and returned `object not found` again.
 
 - [`database/mongo/init.js`](../database/mongo/init.js) seeds `banking.support_tickets`.
 - [`database/liquibase/adb/002-db-links.yaml`](../database/liquibase/adb/002-db-links.yaml) creates `MONGO_CRED` and `MONGO_LINK`.
-- [`BACKLOG.md`](../BACKLOG.md), item 2, lists the three edits that switch the view on if the gateway starts working.
+- [`BACKLOG.md`](../BACKLOG.md), item 3, lists the three edits that switch the view on if the gateway starts working.

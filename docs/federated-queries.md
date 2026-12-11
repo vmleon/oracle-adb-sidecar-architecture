@@ -116,7 +116,7 @@ Rules of the PostgreSQL gateway:
   JSON (`ORA-00997`, `ORA-00932`). `varchar(1000)` arrives as `VARCHAR2(1000)`.
   See [`004-description-varchar.yaml`](../database/liquibase/postgres/004-description-varchar.yaml).
   The docs also list a `longtovarchar=true` gateway parameter that returns
-  `LONG` columns as `VARCHAR2`, untried here: [`BACKLOG.md`](../BACKLOG.md), item 9.
+  `LONG` columns as `VARCHAR2`, untried here: [`BACKLOG.md`](../BACKLOG.md), item 10.
 - **Query only.** Oracle: "updates are not supported" through Oracle-managed
   heterogeneous connectivity. No DML, no DDL.
 - **The gateway drops idle workers after about 5 minutes.** Observed; the docs

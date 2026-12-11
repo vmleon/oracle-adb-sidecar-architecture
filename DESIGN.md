@@ -129,7 +129,7 @@ MongoDB is direct only: the heterogeneous gateway returns `object not found`
 for every collection
 ([`docs/known-limitation-mongodb-federation.md`](docs/known-limitation-mongodb-federation.md)).
 The `V_BNK_SUPPORT_TICKETS` changeset and the Customer Care agent's access to
-it ship commented out; [`BACKLOG.md`](BACKLOG.md) item 2 lists the edits that
+it ship commented out; [`BACKLOG.md`](BACKLOG.md) item 3 lists the edits that
 switch them on.
 
 ## Operational constants
